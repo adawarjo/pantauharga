@@ -1,13 +1,26 @@
-name: Update harga SP2KP
+name: Update harga SP2KP Kabupaten Pekalongan
+
 on:
   schedule:
-    - cron: "30 1 * * *" # 08:30 WIB setiap hari
+    - cron: "30 1 * * 1-6" # 08:30 WIB, Senin-Sabtu
   workflow_dispatch:
+    inputs:
+      start_date:
+        description: "Tanggal awal (YYYY-MM-DD). Default 2026-11-01"
+        required: false
+        default: "2026-11-01"
+      end_date:
+        description: "Tanggal akhir (YYYY-MM-DD). Kosong = hari ini WIB"
+        required: false
+        default: ""
+
 permissions:
   contents: write
+
 concurrency:
-  group: pantauharga-update
+  group: pantauharga-sp2kp
   cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -16,16 +29,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install scraper
+      - name: Install dependencies
         run: |
           pip install -r requirements.txt
           python -m playwright install --with-deps chromium
-      - name: Fetch SP2KP
+      - name: Scrape SP2KP
+        env:
+          START_DATE: ${{ github.event.inputs.start_date || '' }}
+          END_DATE: ${{ github.event.inputs.end_date || '' }}
         run: python scripts/scrape_sp2kp.py
-      - name: Commit updated price database
+      - name: Commit JSON database
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/latest.json data/history.json
-          git diff --cached --quiet || git commit -m "chore: update daily SP2KP prices"
+          git diff --cached --quiet || git commit -m "data: update SP2KP daily prices"
           git push
