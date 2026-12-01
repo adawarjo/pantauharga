@@ -1,84 +1,102 @@
 """
-Scraper awal SP2KP.
-SP2KP tidak menyediakan API publik terdokumentasi. Selector halaman dapat berubah.
-Script sengaja gagal tertutup bila struktur halaman tidak terbaca; tidak membuat harga contoh.
+Pengambil data SP2KP untuk Kabupaten Pekalongan.
+Tidak membuat harga dummy. Arsip historis hanya berisi catatan yang benar-benar
+berhasil dibaca dari SP2KP atau diimpor dari ekspor resmi.
 """
-import asyncio, json, re
+import asyncio, csv, json, re
 from datetime import datetime, timezone
 from pathlib import Path
 from playwright.async_api import async_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'data'/'latest.json'
+LATEST=ROOT/'data'/'latest.json'
+HISTORY=ROOT/'data'/'history.json'
 URL='https://sp2kp.kemendag.go.id/'
+START='2026-11-01'
+END=datetime.now().astimezone().date().isoformat()
 TARGETS=('kabupaten pekalongan','kab. pekalongan')
 
-def num(s):
-    s=re.sub(r'[^0-9,.-]','',s.strip()).replace('.','').replace(',','.')
-    try: return float(s)
-    except: return None
+def load_json(path, default):
+    try: return json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError): return default
 
-async def main():
+def to_number(value):
+    s=re.sub(r'[^0-9,.-]','',str(value).strip()).replace('.','').replace(',','.')
+    try: return float(s)
+    except ValueError: return None
+
+async def scrape():
     async with async_playwright() as p:
         browser=await p.chromium.launch(headless=True)
         page=await browser.new_page(locale='id-ID')
         await page.goto(URL,wait_until='domcontentloaded',timeout=90000)
-        await page.wait_for_timeout(12000)
-        selects=page.locator('select')
+        await page.wait_for_timeout(10000)
         found=False
-        for i in range(await selects.count()):
-            sel=selects.nth(i)
+        for i in range(await page.locator('select').count()):
+            sel=page.locator('select').nth(i)
             opts=await sel.locator('option').all_text_contents()
-            match=next((x.strip() for x in opts if x.strip().lower() in TARGETS),None)
-            if match:
-                await sel.select_option(label=match); found=True
-                await page.wait_for_timeout(5000)
+            label=next((x.strip() for x in opts if x.strip().lower() in TARGETS),None)
+            if label:
+                await sel.select_option(label=label)
+                found=True
         if not found:
             await page.screenshot(path=str(ROOT/'sp2kp-debug.png'),full_page=True)
             await browser.close()
-            raise RuntimeError('Pilihan Kabupaten Pekalongan tidak ditemukan. Screenshot sp2kp-debug.png dibuat untuk pemeriksaan.')
-        tables=page.locator('table')
+            raise RuntimeError('Filter Kabupaten Pekalongan tidak ditemukan; periksa sp2kp-debug.png.')
+        await page.wait_for_timeout(5000)
         rows=[]
-        for ti in range(await tables.count()):
-            trs=tables.nth(ti).locator('tr')
-            for ri in range(await trs.count()):
-                cells=await trs.nth(ri).locator('th,td').all_text_contents()
-                cells=[re.sub(r'\\s+',' ',x).strip() for x in cells]
+        for ti in range(await page.locator('table').count()):
+            table=page.locator('table').nth(ti)
+            for ri in range(await table.locator('tr').count()):
+                cells=await table.locator('tr').nth(ri).locator('th,td').all_text_contents()
+                cells=[re.sub(r'\\s+',' ',v).strip() for v in cells]
                 if len(cells)>=2: rows.append(cells)
         await page.screenshot(path=str(ROOT/'sp2kp-debug.png'),full_page=True)
         await browser.close()
-    parsed=[]
+    result=[]
     for row in rows:
-        price=next((x for x in (num(v) for v in row[1:]) if x is not None and x>=100),None)
+        price=next((n for n in (to_number(v) for v in row[1:]) if n is not None and n>=100),None)
         name=row[0]
         if price is not None and len(name)>2 and not re.search(r'total|rata.?rata|tanggal|komoditas',name,re.I):
-            parsed.append({"komoditas":name,"harga":price,"satuan":""})
-    if not parsed: raise RuntimeError('Tabel terbuka, tetapi format harga belum dikenali. Periksa sp2kp-debug.png.')
+            result.append({"komoditas":name,"harga":price,"satuan":None,"pasar":None})
+    if not result:
+        raise RuntimeError('Tabel terbaca tetapi format harga tidak dikenali. Tidak ada data yang ditulis.')
+    return result
+
+async def main():
+    rows=await scrape()
     today=datetime.now().astimezone().date().isoformat()
     now=datetime.now(timezone.utc).isoformat()
-    old={}
-    if OUT.exists():
-        try: old=json.loads(OUT.read_text(encoding='utf-8'))
-        except: pass
-    previous={x['komoditas']:x for x in old.get('data',[])}
-    data=[]
-    for x in parsed:
-        prev=previous.get(x['komoditas'])
-        x.update({"tanggal":today,"kabupaten":"Kabupaten Pekalongan",
-                  "harga_sebelumnya":prev.get('harga') if prev else None,
-                  "perubahan":round(x['harga']-prev['harga'],2) if prev else None})
-        data.append(x)
-    history=old.get('history',{})
-    for x in data:
-        h=history.setdefault(x['komoditas'],[])
-        h=[z for z in h if z.get('tanggal')!=today]
-        h.append({"tanggal":today,"harga":x['harga']})
-        history[x['komoditas']]=sorted(h,key=lambda z:z['tanggal'])[-90:]
-    payload={"status":"ok","sumber":"SP2KP Kementerian Perdagangan",
-             "wilayah":"Kabupaten Pekalongan","tanggal_data":today,
-             "diambil_pada":now,"data":data,"history":history,
-             "catatan":"Data hasil pembacaan otomatis. Verifikasi tanggal dan pasar pada sumber resmi."}
-    OUT.write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding='utf-8')
-    print(f'Berhasil menyimpan {len(data)} baris untuk Kabupaten Pekalongan.')
+    old_latest=load_json(LATEST,{})
+    old_history=load_json(HISTORY,{"schema_version":1,"wilayah":"Kabupaten Pekalongan","records":[]})
+    records=old_history.get('records',[])
+    # Preserve actual existing historical records; replace only today's exact item keys.
+    for row in rows:
+        key=(today,row.get('pasar'),row['komoditas'])
+        records=[r for r in records if (r.get('tanggal'),r.get('pasar'),r.get('komoditas'))!=key]
+        records.append({"tanggal":today,"wilayah":"Kabupaten Pekalongan",**row,
+                        "sumber":"SP2KP Kemendag","diambil_pada":now})
+    records.sort(key=lambda r:(r.get('tanggal',''),r.get('pasar') or '',r.get('komoditas','')))
+    history={
+        "schema_version":1,"status":"berisi_data_terverifikasi",
+        "wilayah":"Kabupaten Pekalongan","sumber_utama":URL,
+        "periode_diminta":{"mulai":START,"sampai":END},
+        "generated_at":now,"jumlah_catatan":len(records),"records":records,
+        "catatan":"Hanya tanggal dengan catatan SP2KP yang berhasil dibaca atau diimpor yang ditampilkan. Tidak ada interpolasi harga."
+    }
+    previous={}
+    for r in old_latest.get('data',[]): previous[r.get('komoditas')]=r
+    latest=[]
+    for row in rows:
+        prev=previous.get(row['komoditas'])
+        latest.append({**row,"tanggal":today,"kabupaten":"Kabupaten Pekalongan",
+                       "harga_sebelumnya":prev.get('harga') if prev else None,
+                       "perubahan":round(row['harga']-prev['harga'],2) if prev and prev.get('harga') is not None else None})
+    LATEST.write_text(json.dumps({"status":"ok","sumber":"SP2KP Kemendag","wilayah":"Kabupaten Pekalongan",
+        "tanggal_data":today,"diambil_pada":now,"data":latest,"catatan":"Harga berasal dari pembacaan portal SP2KP."},
+        ensure_ascii=False,indent=2),encoding='utf-8')
+    HISTORY.write_text(json.dumps(history,ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'{len(latest)} harga terbaru; total {len(records)} catatan historis.')
 
-if __name__=='__main__': asyncio.run(main())
+if __name__=='__main__':
+    asyncio.run(main())
