@@ -1,0 +1,11 @@
+:root{--navy:#123b62;--blue:#1f6fae;--ink:#1d2939;--muted:#667085}
+body{background:#f3f6fa;color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.app-nav{background:var(--navy)}.brand-mark{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#fff;color:var(--navy);margin-right:7px}
+.hero{border-radius:22px;color:#fff;background:linear-gradient(120deg,#123b62,#1d6c9f);box-shadow:0 12px 30px #123b6220}
+.hero p{max-width:650px;color:#dceaf5}.eyebrow{font-size:.72rem;letter-spacing:.15em;font-weight:700;color:#b9d8ee}
+.stat-card,.panel{background:#fff;border:1px solid #e6ebf1;border-radius:16px;padding:18px;box-shadow:0 4px 18px #10182808}
+.stat-label{font-size:.8rem;color:var(--muted)}.stat-value{font-size:1.5rem;font-weight:750;margin-top:5px}
+.panel{padding:22px}.table thead th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:#667085;border-bottom-color:#e8edf3}
+.table td{font-size:.92rem}.price{font-weight:700;font-variant-numeric:tabular-nums}.status{font-size:.75rem;padding:5px 9px;border-radius:30px;background:#eef2f6}
+.status.up{background:#fff0f0;color:#bd2525}.status.down{background:#e9f8ef;color:#16834b}.status.stable{background:#eef2f6;color:#667085}
+.chart-wrap{height:320px;position:relative}@media(max-width:575px){.panel{padding:15px}.hero{border-radius:16px}.chart-wrap{height:260px}}
