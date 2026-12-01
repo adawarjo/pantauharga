@@ -31,25 +31,75 @@ def load_json(path, default):
     try: return json.loads(path.read_text(encoding='utf-8'))
     except (OSError,ValueError): return default
 
-async def choose_autocomplete(page, selector, value):
-    field=page.locator(selector)
-    await field.wait_for(state='visible',timeout=20000)
+async def choose_autocomplete(page, selector, value, field_index):
+    # ID input Vuetify dapat berubah antar build. Utamakan selector lama,
+    # lalu temukan combobox berdasarkan atribut aksesibilitas, lalu input teks.
+    field = page.locator(selector)
+    try:
+        if await field.count() == 0 or not await field.first.is_visible():
+            raise RuntimeError('selector lama tidak tersedia')
+        field = field.first
+    except Exception:
+        candidates = page.locator(
+            "input[role='combobox']:visible, input[aria-autocomplete]:visible"
+        )
+        if await candidates.count() <= field_index:
+            candidates = page.locator(
+                "input[type='text']:visible, input:not([type]):visible"
+            )
+        if await candidates.count() <= field_index:
+            await page.screenshot(path=str(ROOT/'sp2kp-debug.png'), full_page=True)
+            (ROOT/'sp2kp-debug.html').write_text(await page.content(), encoding='utf-8')
+            raise RuntimeError(
+                f'Tidak menemukan field wilayah ke-{field_index + 1}. '
+                f'Jumlah input terlihat: {await page.locator("input:visible").count()}. '
+                'HTML dan screenshot diagnostik disimpan.'
+            )
+        field = candidates.nth(field_index)
+
     await field.click()
     await field.fill(value)
-    await page.wait_for_timeout(700)
-    options=page.locator('.v-overlay__content .v-list-item, .v-overlay-container .v-list-item, .v-list-item')
-    count=await options.count()
+    await page.wait_for_timeout(1000)
+    options = page.locator(
+        "[role='option']:visible, .v-overlay__content .v-list-item:visible, "
+        ".v-overlay-container .v-list-item:visible, .v-list-item:visible"
+    )
+    count = await options.count()
+    wanted = ' '.join(value.split()).casefold()
     for i in range(count):
-        opt=options.nth(i)
+        opt = options.nth(i)
         try:
-            label=' '.join((await opt.inner_text()).split())
-            if label.lower()==value.lower():
+            label = ' '.join((await opt.inner_text()).split())
+            if label.casefold() == wanted:
                 await opt.click()
-                await page.wait_for_timeout(700)
+                await page.wait_for_timeout(800)
                 return
         except Exception:
             continue
-    raise RuntimeError(f'Pilihan {value!r} tidak ditemukan pada {selector}; dropdown SP2KP mungkin berubah.')
+
+    await page.screenshot(path=str(ROOT/'sp2kp-debug.png'), full_page=True)
+    (ROOT/'sp2kp-debug.html').write_text(await page.content(), encoding='utf-8')
+    visible_inputs = []
+    for i in range(await page.locator('input:visible').count()):
+        item = page.locator('input:visible').nth(i)
+        visible_inputs.append({
+            'type': await item.get_attribute('type'),
+            'role': await item.get_attribute('role'),
+            'placeholder': await item.get_attribute('placeholder'),
+            'aria-label': await item.get_attribute('aria-label'),
+            'value': await item.input_value()
+        })
+    visible_options = []
+    for i in range(min(count, 30)):
+        try:
+            visible_options.append(' '.join((await options.nth(i).inner_text()).split()))
+        except Exception:
+            pass
+    raise RuntimeError(
+        f'Pilihan {value!r} tidak ditemukan. Selector awal={selector}; '
+        f'input terlihat={visible_inputs}; opsi terlihat={visible_options}. '
+        'HTML dan screenshot diagnostik disimpan.'
+    )
 
 async def wait_table(page):
     # Beri waktu bagi request XHR dan tabel Vuetify untuk memperbarui hasil.
@@ -66,8 +116,8 @@ async def scrape_range(start:date,end:date):
         try:
             await page.goto(URL,wait_until='domcontentloaded',timeout=120000)
             await page.wait_for_timeout(2500)
-            await choose_autocomplete(page,'#input-20',PROVINCE)
-            await choose_autocomplete(page,'#input-23',DISTRICT)
+            await choose_autocomplete(page,'#input-20',PROVINCE,0)
+            await choose_autocomplete(page,'#input-23',DISTRICT,1)
             # Pastikan yang dipilih kabupaten, bukan Kota Pekalongan.
             selected=await page.locator('#input-23').input_value()
             if selected.strip().lower() not in (DISTRICT.lower(),'kabupaten pekalongan'):
@@ -118,7 +168,7 @@ async def scrape_range(start:date,end:date):
 
 async def main():
     today=datetime.now(WIB).date()
-    start=date.fromisoformat(os.getenv('START_DATE') or today.isoformat())
+    default_start = '2026-01-01' if os.getenv('GITHUB_EVENT_NAME') in ('push', 'workflow_dispatch') else today.isoformat()\n    start=date.fromisoformat(os.getenv('START_DATE') or default_start)
     end=date.fromisoformat(os.getenv('END_DATE') or today.isoformat())
     if end>today: end=today
     if start>end: raise ValueError(f'Rentang tanggal tidak valid: {start} s.d. {end}')
