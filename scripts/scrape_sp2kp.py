@@ -1,5 +1,5 @@
 """
-SP2KP scraper Kabupaten Pekalongan.
+SP2KP scraper Kabupaten Pekalongan.\nRunner target: Ubuntu 24.04 for stable Playwright Chromium support.
 Mengikuti alur UI SP2KP publik: pilih provinsi, kabupaten, rentang tanggal,
 lalu baca tabel komoditas. Tidak memakai data contoh dan tidak mengisi tanggal kosong.
 """
