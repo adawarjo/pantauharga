@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "status": "menunggu_data_historis_terverifikasi",
+  "wilayah": "Kabupaten Pekalongan",
+  "sumber_utama": "https://sp2kp.kemendag.go.id/",
+  "periode_diminta": {
+    "mulai": "2026-11-01",
+    "sampai": "2026-12-02"
+  },
+  "generated_at": null,
+  "jumlah_catatan": 0,
+  "records": [],
+  "catatan": "Belum diisi karena arsip historis SP2KP untuk Kabupaten Pekalongan belum berhasil diambil dan diverifikasi. Jangan menganggap tanggal tanpa catatan sebagai harga nol."
+}
