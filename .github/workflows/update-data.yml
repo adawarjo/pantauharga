@@ -1,6 +1,11 @@
 name: Update harga SP2KP Kabupaten Pekalongan
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/scrape_sp2kp.py'
+      - '.github/workflows/update-data.yml'
   schedule:
     - cron: "30 1 * * 1-6" # 08:30 WIB, Senin-Sabtu
   workflow_dispatch:
