@@ -22,10 +22,10 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Fetch SP2KP
         run: python scripts/scrape_sp2kp.py
-      - name: Commit updated prices
+      - name: Commit updated price database
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/latest.json
+          git add data/latest.json data/history.json
           git diff --cached --quiet || git commit -m "chore: update daily SP2KP prices"
           git push
