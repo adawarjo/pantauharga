@@ -1,0 +1,10 @@
+{
+  "status": "waiting",
+  "sumber": "SP2KP Kemendag",
+  "wilayah": "Kabupaten Pekalongan",
+  "tanggal_data": null,
+  "diambil_pada": null,
+  "data": [],
+  "history": {},
+  "catatan": "Belum ada data. Workflow akan mengisi setelah scraper terhubung dan berhasil membaca data SP2KP."
+}
