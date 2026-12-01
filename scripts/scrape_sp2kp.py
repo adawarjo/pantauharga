@@ -118,7 +118,7 @@ async def scrape_range(start:date,end:date):
 
 async def main():
     today=datetime.now(WIB).date()
-    start=date.fromisoformat(os.getenv('START_DATE') or '2026-11-01')
+    start=date.fromisoformat(os.getenv('START_DATE') or today.isoformat())
     end=date.fromisoformat(os.getenv('END_DATE') or today.isoformat())
     if end>today: end=today
     if start>end: raise ValueError(f'Rentang tanggal tidak valid: {start} s.d. {end}')
