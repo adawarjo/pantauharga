@@ -1,0 +1,31 @@
+name: Update harga SP2KP
+on:
+  schedule:
+    - cron: "30 1 * * *" # 08:30 WIB setiap hari
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pantauharga-update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install scraper
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Fetch SP2KP
+        run: python scripts/scrape_sp2kp.py
+      - name: Commit updated prices
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/latest.json
+          git diff --cached --quiet || git commit -m "chore: update daily SP2KP prices"
+          git push
