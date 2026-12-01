@@ -44,4 +44,5 @@ MIT
 - Arsip saat ini baru dibuat sebagai struktur kosong. Riwayat lama tidak dapat diisi dari data harian yang belum pernah direkam.
 - Scraper otomatis menambahkan catatan pada hari ketika data berhasil dibaca. Untuk mengisi tanggal lampau, impor ekspor resmi SP2KP (jika tersedia) dan jangan membuat harga estimasi.
 - Dashboard membaca riwayat dari `data/history.json`.
+- Jika tersedia ekspor CSV resmi SP2KP, impor dengan `python scripts/import_history_csv.py ekspor_sp2kp.csv` (header minimal: `tanggal,komoditas,harga`; kolom `wilayah` harus menunjukkan Kabupaten Pekalongan).
 
