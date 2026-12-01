@@ -168,7 +168,8 @@ async def scrape_range(start:date,end:date):
 
 async def main():
     today=datetime.now(WIB).date()
-    default_start = '2026-01-01' if os.getenv('GITHUB_EVENT_NAME') in ('push', 'workflow_dispatch') else today.isoformat()\n    start=date.fromisoformat(os.getenv('START_DATE') or default_start)
+    default_start = '2026-01-01' if os.getenv('GITHUB_EVENT_NAME') in ('push', 'workflow_dispatch') else today.isoformat()
+    start=date.fromisoformat(os.getenv('START_DATE') or default_start)
     end=date.fromisoformat(os.getenv('END_DATE') or today.isoformat())
     if end>today: end=today
     if start>end: raise ValueError(f'Rentang tanggal tidak valid: {start} s.d. {end}')
