@@ -40,7 +40,8 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Scrape SP2KP
         env:
-          START_DATE: ${{ github.event.inputs.start_date || '' }}\n          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          START_DATE: ${{ github.event.inputs.start_date || '' }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
           END_DATE: ${{ github.event.inputs.end_date || '' }}
         run: python scripts/scrape_sp2kp.py
       - name: Commit JSON database
