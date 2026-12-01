@@ -1,102 +1,160 @@
 """
-Pengambil data SP2KP untuk Kabupaten Pekalongan.
-Tidak membuat harga dummy. Arsip historis hanya berisi catatan yang benar-benar
-berhasil dibaca dari SP2KP atau diimpor dari ekspor resmi.
+SP2KP scraper Kabupaten Pekalongan.
+Mengikuti alur UI SP2KP publik: pilih provinsi, kabupaten, rentang tanggal,
+lalu baca tabel komoditas. Tidak memakai data contoh dan tidak mengisi tanggal kosong.
 """
-import asyncio, csv, json, re
-from datetime import datetime, timezone
+import asyncio, json, re, os
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from playwright.async_api import async_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
 LATEST=ROOT/'data'/'latest.json'
 HISTORY=ROOT/'data'/'history.json'
-URL='https://sp2kp.kemendag.go.id/'
-START='2026-11-01'
-END=datetime.now().astimezone().date().isoformat()
-TARGETS=('kabupaten pekalongan','kab. pekalongan')
+URL='https://sp2kp.kemendag.go.id'
+PROVINCE='Jawa Tengah'
+DISTRICT='Kab. Pekalongan'
+WIB=ZoneInfo('Asia/Jakarta')
+
+def parse_price(raw):
+    s=(raw or '').strip().replace('Rp','').replace('rp','').replace(' ','')
+    if not s or s in ('-','—'): return None
+    # SP2KP tampilan Indonesia: 12.500 atau 12.500,50
+    s=s.replace('.','').replace(',','.')
+    try:
+        value=float(re.sub(r'[^0-9.-]','',s))
+        return value if value>0 else None
+    except ValueError: return None
 
 def load_json(path, default):
     try: return json.loads(path.read_text(encoding='utf-8'))
-    except (OSError, ValueError): return default
+    except (OSError,ValueError): return default
 
-def to_number(value):
-    s=re.sub(r'[^0-9,.-]','',str(value).strip()).replace('.','').replace(',','.')
-    try: return float(s)
-    except ValueError: return None
+async def choose_autocomplete(page, selector, value):
+    field=page.locator(selector)
+    await field.wait_for(state='visible',timeout=20000)
+    await field.click()
+    await field.fill(value)
+    await page.wait_for_timeout(700)
+    options=page.locator('.v-overlay__content .v-list-item, .v-overlay-container .v-list-item, .v-list-item')
+    count=await options.count()
+    for i in range(count):
+        opt=options.nth(i)
+        try:
+            label=' '.join((await opt.inner_text()).split())
+            if label.lower()==value.lower():
+                await opt.click()
+                await page.wait_for_timeout(700)
+                return
+        except Exception:
+            continue
+    raise RuntimeError(f'Pilihan {value!r} tidak ditemukan pada {selector}; dropdown SP2KP mungkin berubah.')
 
-async def scrape():
+async def wait_table(page):
+    # Beri waktu bagi request XHR dan tabel Vuetify untuk memperbarui hasil.
+    await page.wait_for_timeout(1200)
+    await page.locator('table tbody tr').first.wait_for(state='visible',timeout=20000)
+    await page.wait_for_timeout(500)
+
+async def scrape_range(start:date,end:date):
+    results=[]
     async with async_playwright() as p:
         browser=await p.chromium.launch(headless=True)
-        page=await browser.new_page(locale='id-ID')
-        await page.goto(URL,wait_until='domcontentloaded',timeout=90000)
-        await page.wait_for_timeout(10000)
-        found=False
-        for i in range(await page.locator('select').count()):
-            sel=page.locator('select').nth(i)
-            opts=await sel.locator('option').all_text_contents()
-            label=next((x.strip() for x in opts if x.strip().lower() in TARGETS),None)
-            if label:
-                await sel.select_option(label=label)
-                found=True
-        if not found:
-            await page.screenshot(path=str(ROOT/'sp2kp-debug.png'),full_page=True)
+        page=await browser.new_page(locale='id-ID',timezone_id='Asia/Jakarta',
+            user_agent='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36')
+        try:
+            await page.goto(URL,wait_until='domcontentloaded',timeout=120000)
+            await page.wait_for_timeout(2500)
+            await choose_autocomplete(page,'#input-20',PROVINCE)
+            await choose_autocomplete(page,'#input-23',DISTRICT)
+            # Pastikan yang dipilih kabupaten, bukan Kota Pekalongan.
+            selected=await page.locator('#input-23').input_value()
+            if selected.strip().lower() not in (DISTRICT.lower(),'kabupaten pekalongan'):
+                raise RuntimeError(f'Wilayah terpilih tidak cocok: {selected!r}')
+            dates=page.locator("input[type='date']")
+            if await dates.count()<2:
+                raise RuntimeError('Input tanggal awal/akhir tidak ditemukan di SP2KP.')
+            current=start
+            while current<=end:
+                iso=current.isoformat()
+                await dates.nth(0).fill(iso)
+                await dates.nth(1).fill(iso)
+                await dates.nth(1).press('Tab')
+                try:
+                    await wait_table(page)
+                    table_rows=page.locator('table tbody tr')
+                    n=await table_rows.count()
+                    day_rows=[]
+                    for i in range(n):
+                        row=table_rows.nth(i)
+                        cls=(await row.get_attribute('class')) or ''
+                        if 'child-row' in cls: continue
+                        cells=row.locator('td')
+                        if await cells.count()<3: continue
+                        commodity=' '.join((await cells.nth(0).inner_text()).split())
+                        unit=' '.join((await cells.nth(1).inner_text()).split())
+                        raw=' '.join((await cells.nth(2).inner_text()).split())
+                        price=parse_price(raw)
+                        if not commodity or commodity.lower() in ('komoditas','total'): continue
+                        if price is None: continue
+                        day_rows.append({'tanggal':iso,'wilayah':'Kabupaten Pekalongan',
+                            'provinsi':PROVINCE,'kabupaten':'Kabupaten Pekalongan',
+                            'pasar':None,'komoditas':commodity,'harga':price,'satuan':unit,
+                            'sumber':'SP2KP Kemendag'})
+                    if day_rows:
+                        results.extend(day_rows)
+                        print(f'{iso}: {len(day_rows)} komoditas berhasil dibaca')
+                    else:
+                        print(f'{iso}: tidak ada harga yang dilaporkan pada tabel')
+                except Exception as e:
+                    print(f'{iso}: gagal membaca data: {e}')
+                    # Jangan menghentikan tanggal lain; simpan screenshot diagnostik.
+                    await page.screenshot(path=str(ROOT/'sp2kp-debug.png'),full_page=True)
+                current+=timedelta(days=1)
+        finally:
             await browser.close()
-            raise RuntimeError('Filter Kabupaten Pekalongan tidak ditemukan; periksa sp2kp-debug.png.')
-        await page.wait_for_timeout(5000)
-        rows=[]
-        for ti in range(await page.locator('table').count()):
-            table=page.locator('table').nth(ti)
-            for ri in range(await table.locator('tr').count()):
-                cells=await table.locator('tr').nth(ri).locator('th,td').all_text_contents()
-                cells=[re.sub(r'\\s+',' ',v).strip() for v in cells]
-                if len(cells)>=2: rows.append(cells)
-        await page.screenshot(path=str(ROOT/'sp2kp-debug.png'),full_page=True)
-        await browser.close()
-    result=[]
-    for row in rows:
-        price=next((n for n in (to_number(v) for v in row[1:]) if n is not None and n>=100),None)
-        name=row[0]
-        if price is not None and len(name)>2 and not re.search(r'total|rata.?rata|tanggal|komoditas',name,re.I):
-            result.append({"komoditas":name,"harga":price,"satuan":None,"pasar":None})
-    if not result:
-        raise RuntimeError('Tabel terbaca tetapi format harga tidak dikenali. Tidak ada data yang ditulis.')
-    return result
+    return results
 
 async def main():
-    rows=await scrape()
-    today=datetime.now().astimezone().date().isoformat()
-    now=datetime.now(timezone.utc).isoformat()
-    old_latest=load_json(LATEST,{})
-    old_history=load_json(HISTORY,{"schema_version":1,"wilayah":"Kabupaten Pekalongan","records":[]})
-    records=old_history.get('records',[])
-    # Preserve actual existing historical records; replace only today's exact item keys.
+    today=datetime.now(WIB).date()
+    start=date.fromisoformat(os.getenv('START_DATE','2026-11-01'))
+    end=date.fromisoformat(os.getenv('END_DATE') or today.isoformat())
+    if end>today: end=today
+    if start>end: raise ValueError(f'Rentang tanggal tidak valid: {start} s.d. {end}')
+    rows=await scrape_range(start,end)
+    if not rows:
+        raise RuntimeError('SP2KP tidak mengembalikan satu pun harga valid. Database tidak diubah.')
+    now=datetime.now(WIB).isoformat()
+    old=load_json(HISTORY,{'schema_version':1,'records':[]})
+    records=old.get('records',[])
+    # Upsert per tanggal + pasar + komoditas agar scraping ulang tidak menggandakan data.
+    by_key={(r.get('tanggal'),r.get('pasar'),r.get('komoditas')):r for r in records}
     for row in rows:
-        key=(today,row.get('pasar'),row['komoditas'])
-        records=[r for r in records if (r.get('tanggal'),r.get('pasar'),r.get('komoditas'))!=key]
-        records.append({"tanggal":today,"wilayah":"Kabupaten Pekalongan",**row,
-                        "sumber":"SP2KP Kemendag","diambil_pada":now})
-    records.sort(key=lambda r:(r.get('tanggal',''),r.get('pasar') or '',r.get('komoditas','')))
-    history={
-        "schema_version":1,"status":"berisi_data_terverifikasi",
-        "wilayah":"Kabupaten Pekalongan","sumber_utama":URL,
-        "periode_diminta":{"mulai":START,"sampai":END},
-        "generated_at":now,"jumlah_catatan":len(records),"records":records,
-        "catatan":"Hanya tanggal dengan catatan SP2KP yang berhasil dibaca atau diimpor yang ditampilkan. Tidak ada interpolasi harga."
-    }
-    previous={}
-    for r in old_latest.get('data',[]): previous[r.get('komoditas')]=r
-    latest=[]
-    for row in rows:
-        prev=previous.get(row['komoditas'])
-        latest.append({**row,"tanggal":today,"kabupaten":"Kabupaten Pekalongan",
-                       "harga_sebelumnya":prev.get('harga') if prev else None,
-                       "perubahan":round(row['harga']-prev['harga'],2) if prev and prev.get('harga') is not None else None})
-    LATEST.write_text(json.dumps({"status":"ok","sumber":"SP2KP Kemendag","wilayah":"Kabupaten Pekalongan",
-        "tanggal_data":today,"diambil_pada":now,"data":latest,"catatan":"Harga berasal dari pembacaan portal SP2KP."},
-        ensure_ascii=False,indent=2),encoding='utf-8')
-    HISTORY.write_text(json.dumps(history,ensure_ascii=False,indent=2),encoding='utf-8')
-    print(f'{len(latest)} harga terbaru; total {len(records)} catatan historis.')
+        by_key[(row['tanggal'],row.get('pasar'),row['komoditas'])]={**row,'diambil_pada':now}
+    records=sorted(by_key.values(),key=lambda r:(r['tanggal'],r.get('pasar') or '',r['komoditas']))
+    HISTORY.write_text(json.dumps({
+        'schema_version':1,'status':'ok','wilayah':'Kabupaten Pekalongan',
+        'sumber_utama':URL,'periode_diminta':{'mulai':start.isoformat(),'sampai':end.isoformat()},
+        'generated_at':now,'jumlah_catatan':len(records),'records':records,
+        'catatan':'Hanya catatan harga yang benar-benar tampil di SP2KP yang disimpan; tanggal kosong tidak diisi.'
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+    # latest snapshot: tanggal paling baru yang memiliki record.
+    latest_date=max(r['tanggal'] for r in rows)
+    latest=[r for r in records if r['tanggal']==latest_date]
+    previous_date=max((r['tanggal'] for r in records if r['tanggal']<latest_date),default=None)
+    prev={(r.get('pasar'),r['komoditas']):r['harga'] for r in records if r['tanggal']==previous_date}
+    data=[]
+    for r in latest:
+        pval=prev.get((r.get('pasar'),r['komoditas']))
+        data.append({**r,'harga_sebelumnya':pval,
+                     'perubahan':round(r['harga']-pval,2) if pval is not None else None})
+    LATEST.write_text(json.dumps({
+        'status':'ok','sumber':'SP2KP Kemendag','wilayah':'Kabupaten Pekalongan',
+        'tanggal_data':latest_date,'diambil_pada':now,'data':data,
+        'catatan':'Harga terbaru berdasarkan tanggal paling akhir yang memiliki laporan.'
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Selesai: {len(rows)} record diambil; {len(records)} record tersimpan; tanggal terbaru {latest_date}.')
 
 if __name__=='__main__':
     asyncio.run(main())
