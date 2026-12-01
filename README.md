@@ -35,3 +35,13 @@ SP2KP adalah sistem pengumpulan dan pelaporan harga/stok harian. Portal publik t
 
 ## Lisensi
 MIT
+
+
+## Database historis JSON
+- `data/latest.json`: snapshot harga terakhir.
+- `data/history.json`: arsip per tanggal/komoditas/pasar.
+- Periode yang diminta: 1 November 2026 sampai 2 Desember 2026.
+- Arsip saat ini baru dibuat sebagai struktur kosong. Riwayat lama tidak dapat diisi dari data harian yang belum pernah direkam.
+- Scraper otomatis menambahkan catatan pada hari ketika data berhasil dibaca. Untuk mengisi tanggal lampau, impor ekspor resmi SP2KP (jika tersedia) dan jangan membuat harga estimasi.
+- Dashboard membaca riwayat dari `data/history.json`.
+
