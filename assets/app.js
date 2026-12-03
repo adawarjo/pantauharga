@@ -129,12 +129,45 @@ function historyCsv(){
  items.forEach((r,i)=>{const p=items[i-1],diff=p?Number(r.harga)-Number(p.harga):null,pct=p&&Number(p.harga)>0?diff/Number(p.harga)*100:null;lines.push([r.tanggal,name,r.harga,r.satuan||'',diff??'',pct??''])});
  downloadCsv(lines,'pantauharga-riwayat-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.csv');
 }
+
+function renderSyncStatus(d){
+ const dataDate=d.tanggal_data, fetched=d.diambil_pada;
+ document.querySelector('#syncDataDate').textContent=dateFmt(dataDate);
+ document.querySelector('#syncFetchedAt').textContent=dateTimeFmt(fetched)+' WIB';
+ const age=fetched?((Date.now()-new Date(fetched).getTime())/3600000):Infinity;
+ const badge=document.querySelector('#syncBadge');
+ if(d.status==='ok'&&age<=36){badge.textContent='Data berhasil diperbarui';badge.className='coverage-badge';}
+ else if(d.status==='ok'){badge.textContent='Data perlu diperiksa';badge.className='coverage-badge';}
+ else{badge.textContent='Status data tidak diketahui';badge.className='coverage-badge';}
+ document.querySelector('#syncDetail').textContent='Tanggal harga yang dilaporkan SP2KP: '+dateFmt(dataDate)+'. Waktu ini menunjukkan kapan scraper berhasil mengambil data, bukan waktu halaman dashboard dibuka.';
+}
+async function renderWorkflowStatus(){
+ const status=document.querySelector('#syncRunStatus'),runAt=document.querySelector('#syncRunAt'),detail=document.querySelector('#syncDetail');
+ try{
+  const r=await fetch('https://api.github.com/repos/adawarjo/pantauharga/actions/workflows/update-data.yml/runs?per_page=1');
+  if(!r.ok)throw Error('GitHub Actions API HTTP '+r.status);
+  const payload=await r.json(),run=payload.workflow_runs?.[0];
+  if(!run){status.textContent='Belum ada proses';runAt.textContent='—';return;}
+  runAt.textContent=dateTimeFmt(run.updated_at||run.created_at)+' WIB';
+  if(run.status!=='completed'){
+   status.textContent=run.status==='in_progress'?'Sedang berjalan':'Menunggu antrean';
+  }else{
+   status.textContent=run.conclusion==='success'?'Berhasil':run.conclusion==='failure'?'Gagal':(run.conclusion||'Selesai');
+  }
+  detail.textContent+=' Proses otomatis terakhir: '+status.textContent+' ('+dateTimeFmt(run.updated_at||run.created_at)+' WIB).';
+ }catch(e){
+  status.textContent='Tidak dapat diperiksa';runAt.textContent='—';
+  detail.textContent+=' Status workflow GitHub Actions tidak dapat diambil saat ini; waktu pengambilan data SP2KP tetap ditampilkan dari arsip data.';
+ }
+}
+
 async function init(){
  try{
   const [res,hres]=await Promise.all([fetch(DATA_URL+'?v='+Date.now()),fetch('data/history.json?v='+Date.now())]);
   if(!res.ok)throw Error('File data terbaru belum tersedia.');
   const d=await res.json(),hd=hres.ok?await hres.json():{};
   allRows=d.data||[];historyRecords=hd.records||[];history={};
+  renderSyncStatus(d);renderWorkflowStatus();
   historyRecords.forEach(r=>{(history[r.komoditas]??=[]).push({tanggal:r.tanggal,harga:r.harga,satuan:r.satuan||''})});
   Object.values(history).forEach(a=>a.sort((x,y)=>x.tanggal.localeCompare(y.tanggal)));
   const up=allRows.filter(x=>x.perubahan>0).length,down=allRows.filter(x=>x.perubahan<0).length,stable=allRows.filter(x=>x.perubahan===0).length,na=allRows.filter(x=>x.perubahan==null).length;
