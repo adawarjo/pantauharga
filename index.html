@@ -10,6 +10,20 @@
 <main class="container py-4">
 <section class="hero p-4 p-lg-5 mb-4"><div class="d-flex flex-wrap justify-content-between gap-3 align-items-start"><div><div class="eyebrow">DASHBOARD PEMANTAUAN PANGAN</div><h1 class="display-6 fw-bold mt-2">Pantau harga kebutuhan pokok</h1><p class="mb-0">Ringkasan harga, perubahan harian, dan pergerakan harga historis Kabupaten Pekalongan berdasarkan data SP2KP Kementerian Perdagangan.</p></div><a class="btn btn-light fw-semibold" href="https://sp2kp.kemendag.go.id/" target="_blank" rel="noopener">Sumber SP2KP ↗</a></div></section>
 <div id="alert" class="alert alert-secondary">Memuat data harga…</div>
+<section class="panel mb-4" id="syncPanel">
+ <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div><div class="section-kicker">PEMUTAKHIRAN SUMBER DATA</div><h2 class="h5 mb-1">Status sinkronisasi SP2KP</h2><div class="small text-secondary">Waktu pengambilan data dan status proses otomatis GitHub Actions</div></div>
+  <span id="syncBadge" class="coverage-badge">Memeriksa status…</span>
+ </div>
+ <div class="row g-3">
+  <div class="col-6 col-lg-3"><div class="mini-stat"><span>Tanggal data SP2KP</span><strong id="syncDataDate">—</strong></div></div>
+  <div class="col-6 col-lg-3"><div class="mini-stat"><span>Data terakhir diambil</span><strong id="syncFetchedAt">—</strong></div></div>
+  <div class="col-6 col-lg-3"><div class="mini-stat"><span>Proses update terakhir</span><strong id="syncRunAt">Memeriksa…</strong></div></div>
+  <div class="col-6 col-lg-3"><div class="mini-stat"><span>Status proses otomatis</span><strong id="syncRunStatus">Memeriksa…</strong></div></div>
+ </div>
+ <div class="small text-secondary mt-3" id="syncDetail">Memeriksa pembaruan terakhir dari SP2KP.</div>
+</section>
+
 <section class="row g-3 mb-4">
 <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-label">Tanggal data terbaru</div><div class="stat-value" id="dateValue">—</div><div class="stat-note" id="freshnessValue">Memeriksa pembaruan…</div></div></div>
 <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-label">Komoditas terpantau</div><div class="stat-value" id="countValue">—</div><div class="stat-note">Pada tanggal data terbaru</div></div></div>
