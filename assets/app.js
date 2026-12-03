@@ -99,7 +99,8 @@ function showHistory(name){
  const raw=history[name]||[],period=document.querySelector('#periodSelect').value,last=raw.length?new Date(raw[raw.length-1].tanggal+'T00:00:00'):null;
  const cutoff=period==='all'||!last?null:new Date(last.getTime()-Number(period)*86400000),h=raw.filter(x=>!cutoff||new Date(x.tanggal+'T00:00:00')>=cutoff);
  currentHistory=h;
- if(chart)chart.destroy();
+ renderForecast(name);
+ if(chart){try{chart.destroy()}catch(e){console.warn('Grafik riwayat gagal dibersihkan:',e)}}
  const model=buildForecast(name,Number(document.querySelector('#forecastHorizon').value||7));
  const labels=h.map(x=>x.tanggal),actual=h.map(x=>Number(x.harga));
  const forecastValues=model?model.points.map(p=>p.harga):[];
@@ -107,14 +108,13 @@ function showHistory(name){
  const actualSeries=actual.concat(model?model.points.map(()=>null):[]);
  const forecastSeries=labels.map(()=>null).concat(forecastValues);
  if(model&&forecastSeries.length)forecastSeries[labels.length-1]=actual.length?actual[actual.length-1]:null;
- if(typeof Chart!=='undefined')chart=new Chart(document.querySelector('#historyChart'),{type:'line',data:{labels:combinedLabels.map(dateFmt),datasets:[
+ if(typeof Chart!=='undefined'){try{chart=new Chart(document.querySelector('#historyChart'),{type:'line',data:{labels:combinedLabels.map(dateFmt),datasets:[
  {label:'Harga aktual',data:actualSeries,borderColor:'#1f6fae',backgroundColor:'#1f6fae20',fill:true,tension:.25,pointRadius:actual.length>80?0:2,pointHoverRadius:5},
  {label:'Prediksi (indikatif)',data:forecastSeries,borderColor:'#d97706',backgroundColor:'transparent',borderDash:[7,5],fill:false,tension:.2,pointRadius:3,pointStyle:'rectRot',spanGaps:false}
- ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'bottom'},tooltip:{callbacks:{label:c=>c.raw==null?'':c.dataset.label+': '+rupiah(c.parsed.y)}}},scales:{x:{ticks:{maxTicksLimit:10}},y:{ticks:{callback:v=>'Rp '+numberFmt(v)}}}}});
+ ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'bottom'},tooltip:{callbacks:{label:c=>c.raw==null?'':c.dataset.label+': '+rupiah(c.parsed.y)}}},scales:{x:{ticks:{maxTicksLimit:10}},y:{ticks:{callback:v=>'Rp '+numberFmt(v)}}}}})}catch(e){console.warn('Grafik riwayat tidak dapat ditampilkan:',e)}}
  const values=h.map(x=>Number(x.harga)).filter(Number.isFinite),avg=values.length?values.reduce((a,b)=>a+b,0)/values.length:null,first=values[0],lastValue=values.at(-1),delta=values.length>1?lastValue-first:null;
  document.querySelector('#historyStats').innerHTML=[['Terendah',values.length?rupiah(Math.min(...values)):'—'],['Tertinggi',values.length?rupiah(Math.max(...values)):'—'],['Rata-rata',avg==null?'—':rupiah(avg)],['Awal periode',first==null?'—':rupiah(first)],['Akhir periode',lastValue==null?'—':rupiah(lastValue)],['Selisih awal–akhir',delta==null?'—':(delta>0?'+':'')+rupiah(delta)]].map(x=>'<div class="col-6 col-md-4"><div class="mini-stat"><span>'+x[0]+'</span><strong>'+x[1]+'</strong></div></div>').join('');
  renderHistoryTable(name,h);
- renderForecast(name);
 }
 function downloadCsv(lines,filename){
  const content=lines.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n'),a=document.createElement('a'),url=URL.createObjectURL(new Blob(['\ufeff'+content],{type:'text/csv;charset=utf-8'}));
