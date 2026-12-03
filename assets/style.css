@@ -16,3 +16,9 @@ body{background:#f3f6fa;color:var(--ink);font-family:Inter,system-ui,-apple-syst
 .data-note{border:1px solid #e3eaf1;border-radius:14px;background:#f8fafc;padding:16px;font-size:.82rem;color:#667085}.data-note strong{color:#344054}.data-note ul{padding-left:1.1rem}
 #commoditySelect{min-width:190px}#periodSelect{min-width:150px}
 @media(max-width:575px){.panel{padding:15px}.hero{border-radius:16px}.chart-wrap{height:260px}.stat-value{font-size:1.35rem}#commoditySelect,#periodSelect{width:100%}}
+
+.coverage-badge{font-size:.72rem;padding:6px 10px;border-radius:30px;background:#fff5df;color:#946200;font-weight:700}.coverage-badge.is-ready{background:#e8f7ef;color:#167347}
+.coverage-track{height:10px;border-radius:20px;background:#edf1f5;overflow:hidden}.coverage-fill{height:100%;width:0;background:linear-gradient(90deg,#1f6fae,#3b9b81);border-radius:20px;transition:width .3s}
+.insight-card{background:#fff;border:1px solid #e6ebf1;border-radius:16px;padding:18px;box-shadow:0 4px 18px #10182808}.insight-title{font-size:.8rem;color:#667085;margin-top:10px}.insight-value{font-size:1.2rem;font-weight:750;margin-top:5px;overflow-wrap:anywhere}.insight-note{font-size:.72rem;color:#98a2b3;margin-top:4px}
+.history-table-wrap{max-height:390px;overflow:auto}.history-table-wrap thead{position:sticky;top:0;background:#f8fafc;z-index:1}.history-table-wrap td,.history-table-wrap th{font-size:.82rem}
+#tableCount{font-size:.75rem;color:#667085}
