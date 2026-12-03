@@ -32,73 +32,64 @@ def load_json(path, default):
     except (OSError,ValueError): return default
 
 async def choose_autocomplete(page, selector, value, field_index):
-    # ID input Vuetify dapat berubah antar build. Utamakan selector lama,
-    # lalu temukan combobox berdasarkan atribut aksesibilitas, lalu input teks.
+    # Pertahankan selector lama bila masih ada; fallback ke input teks yang terlihat.
     field = page.locator(selector)
-    try:
-        if await field.count() == 0 or not await field.first.is_visible():
-            raise RuntimeError('selector lama tidak tersedia')
-        field = field.first
-    except Exception:
-        candidates = page.locator(
-            "input[role='combobox']:visible, input[aria-autocomplete]:visible"
-        )
-        if await candidates.count() <= field_index:
-            candidates = page.locator(
-                "input[type='text']:visible, input:not([type]):visible"
-            )
+    if await field.count() == 0 or not await field.first.is_visible():
+        candidates = page.locator("input[type='text']:visible, input:not([type]):visible")
         if await candidates.count() <= field_index:
             await page.screenshot(path=str(ROOT/'sp2kp-debug.png'), full_page=True)
             (ROOT/'sp2kp-debug.html').write_text(await page.content(), encoding='utf-8')
-            raise RuntimeError(
-                f'Tidak menemukan field wilayah ke-{field_index + 1}. '
-                f'Jumlah input terlihat: {await page.locator("input:visible").count()}. '
-                'HTML dan screenshot diagnostik disimpan.'
-            )
+            raise RuntimeError(f'Input wilayah ke-{field_index + 1} tidak ditemukan.')
         field = candidates.nth(field_index)
+    else:
+        field = field.first
 
     await field.click()
     await field.fill(value)
-    await page.wait_for_timeout(1000)
+    await page.wait_for_timeout(900)
+
+    # Vuetify autocomplete lazimnya memilih item pertama dengan ArrowDown + Enter.
+    # Cara ini menghindari masalah klik pada elemen anak/overlay.
+    try:
+        await field.press('ArrowDown')
+        await field.press('Enter')
+        await page.wait_for_timeout(700)
+        selected = ' '.join((await field.input_value()).split())
+        if selected.casefold() == value.casefold():
+            print(f'Wilayah dipilih melalui keyboard: {selected}')
+            return
+    except Exception as exc:
+        print(f'Pemilihan keyboard tidak berhasil untuk {value}: {exc}')
+
+    # Fallback: klik opsi yang teksnya sama persis, termasuk jika target berada
+    # pada elemen anak di dalam item dropdown.
     options = page.locator(
         "[role='option']:visible, .v-overlay__content .v-list-item:visible, "
         ".v-overlay-container .v-list-item:visible, .v-list-item:visible"
     )
-    count = await options.count()
-    wanted = ' '.join(value.split()).casefold()
-    for i in range(count):
+    for i in range(await options.count()):
         opt = options.nth(i)
-        try:
-            label = ' '.join((await opt.inner_text()).split())
-            if label.casefold() == wanted:
-                await opt.click()
-                await page.wait_for_timeout(800)
+        label = ' '.join((await opt.inner_text()).split())
+        if label.casefold() == value.casefold():
+            await opt.click(force=True, timeout=10000)
+            await page.wait_for_timeout(700)
+            selected = ' '.join((await field.input_value()).split())
+            if selected.casefold() == value.casefold():
+                print(f'Wilayah dipilih melalui opsi dropdown: {selected}')
                 return
-        except Exception:
-            continue
+            raise RuntimeError(
+                f'Opsi {value!r} diklik tetapi nilai input menjadi {selected!r}.'
+            )
 
     await page.screenshot(path=str(ROOT/'sp2kp-debug.png'), full_page=True)
     (ROOT/'sp2kp-debug.html').write_text(await page.content(), encoding='utf-8')
-    visible_inputs = []
-    for i in range(await page.locator('input:visible').count()):
-        item = page.locator('input:visible').nth(i)
-        visible_inputs.append({
-            'type': await item.get_attribute('type'),
-            'role': await item.get_attribute('role'),
-            'placeholder': await item.get_attribute('placeholder'),
-            'aria-label': await item.get_attribute('aria-label'),
-            'value': await item.input_value()
-        })
     visible_options = []
-    for i in range(min(count, 30)):
-        try:
-            visible_options.append(' '.join((await options.nth(i).inner_text()).split()))
-        except Exception:
-            pass
+    for i in range(min(await options.count(), 30)):
+        visible_options.append(' '.join((await options.nth(i).inner_text()).split()))
     raise RuntimeError(
-        f'Pilihan {value!r} tidak ditemukan. Selector awal={selector}; '
-        f'input terlihat={visible_inputs}; opsi terlihat={visible_options}. '
-        'HTML dan screenshot diagnostik disimpan.'
+        f'Pilihan {value!r} terlihat/tidak terpilih. '
+        f'Nilai input saat ini={await field.input_value()!r}; '
+        f'opsi terlihat={visible_options}. HTML dan screenshot disimpan.'
     )
 
 async def wait_table(page):
