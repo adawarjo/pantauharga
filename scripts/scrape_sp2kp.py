@@ -106,9 +106,10 @@ async def wait_table(page):
     await page.locator('table tbody tr').first.wait_for(state='visible',timeout=20000)
     await page.wait_for_timeout(500)
 
-async def scrape_range(start:date,end:date,existing_dates=None):
+async def scrape_range(start:date,end:date,completed_dates=None):
     results=[]
-    existing_dates=existing_dates or set()
+    checked_dates=[]
+    completed_dates=completed_dates or set()
     async with async_playwright() as p:
         browser=await p.chromium.launch(headless=True)
         page=await browser.new_page(locale='id-ID',timezone_id='Asia/Jakarta',
@@ -128,8 +129,8 @@ async def scrape_range(start:date,end:date,existing_dates=None):
             current=start
             while current<=end:
                 iso=current.isoformat()
-                if iso in existing_dates:
-                    print(f'{iso}: dilewati, tanggal sudah ada di history.json')
+                if iso in completed_dates:
+                    print(f'{iso}: dilewati, tanggal sudah dinyatakan lengkap')
                     current+=timedelta(days=1)
                     continue
                 await dates.nth(0).fill(iso)
@@ -156,11 +157,14 @@ async def scrape_range(start:date,end:date,existing_dates=None):
                             'provinsi':PROVINCE,'kabupaten':'Kabupaten Pekalongan',
                             'pasar':None,'komoditas':commodity,'harga':price,'satuan':unit,
                             'sumber':'SP2KP Kemendag'})
+                    # Tanggal baru dinyatakan selesai hanya jika tabel berhasil dimuat
+                    # dan seluruh barisnya selesai diproses. Hari tanpa laporan juga dicatat.
+                    checked_dates.append(iso)
                     if day_rows:
                         results.extend(day_rows)
-                        print(f'{iso}: {len(day_rows)} komoditas berhasil dibaca')
+                        print(f'{iso}: {len(day_rows)} komoditas berhasil dibaca; pemeriksaan lengkap')
                     else:
-                        print(f'{iso}: tidak ada harga yang dilaporkan pada tabel')
+                        print(f'{iso}: tabel berhasil diperiksa, tidak ada harga yang dilaporkan')
                 except Exception as e:
                     print(f'{iso}: gagal membaca data: {e}')
                     # Jangan menghentikan tanggal lain; simpan screenshot diagnostik.
@@ -168,7 +172,7 @@ async def scrape_range(start:date,end:date,existing_dates=None):
                 current+=timedelta(days=1)
         finally:
             await browser.close()
-    return results
+    return results, checked_dates
 
 async def main():
     today=datetime.now(WIB).date()
@@ -181,20 +185,24 @@ async def main():
 
     old=load_json(HISTORY,{'schema_version':1,'records':[]})
     records=old.get('records',[])
-    existing_dates={r.get('tanggal') for r in records if r.get('tanggal')}
+    # Migrasi kompatibilitas: tanggal lama yang sudah memiliki record dianggap
+    # sudah pernah selesai diambil. Tanggal baru memakai penanda completed_dates.
+    record_dates={r.get('tanggal') for r in records if r.get('tanggal')}
+    completed_dates=set(old.get('completed_dates', [])) | record_dates
     requested_days=(end-start).days+1
     missing_dates=sum(1 for offset in range(requested_days)
-                      if (start+timedelta(days=offset)).isoformat() not in existing_dates)
-    print(f'Rentang {start} s.d. {end}: {len(existing_dates)} tanggal sudah tersimpan; '
-          f'{missing_dates} tanggal perlu diperiksa.')
+                      if (start+timedelta(days=offset)).isoformat() not in completed_dates)
+    print(f'Rentang {start} s.d. {end}: {len(completed_dates)} tanggal lengkap; '
+          f'{missing_dates} tanggal belum diperiksa sampai tuntas.')
     if missing_dates == 0:
         print('Semua tanggal dalam rentang sudah tersimpan. Tidak ada scraping ulang.')
         return
-    rows=await scrape_range(start,end,existing_dates)
-    if not rows:
-        print('Tidak ada tanggal baru berisi harga SP2KP. JSON lama dipertahankan tanpa perubahan.')
+    rows, checked_dates=await scrape_range(start,end,completed_dates)
+    if not rows and not checked_dates:
+        print('Tidak ada tanggal yang berhasil diperiksa. JSON lama dipertahankan.')
         return
     now=datetime.now(WIB).isoformat()
+    completed_dates.update(checked_dates)
     # Upsert per tanggal + pasar + komoditas agar scraping ulang tidak menggandakan data.
     by_key={(r.get('tanggal'),r.get('pasar'),r.get('komoditas')):r for r in records}
     for row in rows:
@@ -203,9 +211,13 @@ async def main():
     HISTORY.write_text(json.dumps({
         'schema_version':1,'status':'ok','wilayah':'Kabupaten Pekalongan',
         'sumber_utama':URL,'periode_diminta':{'mulai':start.isoformat(),'sampai':end.isoformat()},
-        'generated_at':now,'jumlah_catatan':len(records),'records':records,
-        'catatan':'Hanya catatan harga yang benar-benar tampil di SP2KP yang disimpan; tanggal kosong tidak diisi.'
+        'generated_at':now,'jumlah_catatan':len(records),
+        'completed_dates':sorted(completed_dates),'records':records,
+        'catatan':'completed_dates berisi tanggal yang tabel SP2KP-nya berhasil diperiksa sampai selesai, termasuk hari tanpa laporan. Hanya harga yang benar-benar tampil yang disimpan.'
     },ensure_ascii=False,indent=2),encoding='utf-8')
+    if not records:
+        print(f'Pemeriksaan selesai: {len(checked_dates)} tanggal ditandai lengkap; belum ada record harga.')
+        return
     # latest snapshot selalu memakai tanggal paling baru di seluruh history,
     # bukan tanggal paling baru yang kebetulan diambil pada proses backfill.
     latest_date=max(r['tanggal'] for r in records)
@@ -225,7 +237,9 @@ async def main():
         'tanggal_data':latest_date,'diambil_pada':now,'data':data,
         'catatan':'Harga terbaru berdasarkan tanggal paling akhir yang memiliki laporan.'
     },ensure_ascii=False,indent=2),encoding='utf-8')
-    print(f'Selesai: {len(rows)} record diambil; {len(records)} record tersimpan; tanggal terbaru {latest_date}.')
+    print(f'Selesai: {len(rows)} record baru/terbarui; {len(checked_dates)} tanggal diperiksa; '
+          f'{len(records)} record tersimpan; {len(completed_dates)} tanggal ditandai lengkap; '
+          f'tanggal terbaru {latest_date}.')
 
 if __name__=='__main__':
     asyncio.run(main())
