@@ -70,7 +70,8 @@ function buildForecast(name,horizon){
  for(let day=1;day<=horizon;day++){
   const dt=new Date(lastDate);dt.setDate(dt.getDate()+day);
   const price=Math.max(0,intercept+slope*(lastX+day));
-  points.push({tanggal:dt.toISOString().slice(0,10),harga:price,batas_bawah:Math.max(0,price-rmse),batas_atas:price+rmse});
+  const iso=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+  points.push({tanggal:iso,harga:price,batas_bawah:Math.max(0,price-rmse),batas_atas:price+rmse});
  }
  return {points,lastPrice:ys[ys.length-1],endPrice:points.at(-1).harga,slope,rmse,sample:n,lastDate:last.tanggal};
 }
