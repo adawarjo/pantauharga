@@ -106,8 +106,9 @@ async def wait_table(page):
     await page.locator('table tbody tr').first.wait_for(state='visible',timeout=20000)
     await page.wait_for_timeout(500)
 
-async def scrape_range(start:date,end:date):
+async def scrape_range(start:date,end:date,existing_dates=None):
     results=[]
+    existing_dates=existing_dates or set()
     async with async_playwright() as p:
         browser=await p.chromium.launch(headless=True)
         page=await browser.new_page(locale='id-ID',timezone_id='Asia/Jakarta',
@@ -127,6 +128,10 @@ async def scrape_range(start:date,end:date):
             current=start
             while current<=end:
                 iso=current.isoformat()
+                if iso in existing_dates:
+                    print(f'{iso}: dilewati, tanggal sudah ada di history.json')
+                    current+=timedelta(days=1)
+                    continue
                 await dates.nth(0).fill(iso)
                 await dates.nth(1).fill(iso)
                 await dates.nth(1).press('Tab')
@@ -167,17 +172,26 @@ async def scrape_range(start:date,end:date):
 
 async def main():
     today=datetime.now(WIB).date()
-    default_start = '2026-01-01' if os.getenv('GITHUB_EVENT_NAME') in ('push', 'workflow_dispatch') else today.isoformat()
+    # Backfill manual dimulai 1 Jan 2026; push terjadwal/perubahan kode hanya cek hari ini.
+    default_start = '2026-01-01' if os.getenv('GITHUB_EVENT_NAME') == 'workflow_dispatch' else today.isoformat()
     start=date.fromisoformat(os.getenv('START_DATE') or default_start)
     end=date.fromisoformat(os.getenv('END_DATE') or today.isoformat())
     if end>today: end=today
     if start>end: raise ValueError(f'Rentang tanggal tidak valid: {start} s.d. {end}')
-    rows=await scrape_range(start,end)
-    if not rows:
-        raise RuntimeError('SP2KP tidak mengembalikan satu pun harga valid. Database tidak diubah.')
-    now=datetime.now(WIB).isoformat()
+
     old=load_json(HISTORY,{'schema_version':1,'records':[]})
     records=old.get('records',[])
+    existing_dates={r.get('tanggal') for r in records if r.get('tanggal')}
+    requested_days=(end-start).days+1
+    missing_dates=sum(1 for offset in range(requested_days)
+                      if (start+timedelta(days=offset)).isoformat() not in existing_dates)
+    print(f'Rentang {start} s.d. {end}: {len(existing_dates)} tanggal sudah tersimpan; '
+          f'{missing_dates} tanggal perlu diperiksa.')
+    rows=await scrape_range(start,end,existing_dates)
+    if not rows:
+        print('Tidak ada tanggal baru berisi harga SP2KP. JSON lama dipertahankan tanpa perubahan.')
+        return
+    now=datetime.now(WIB).isoformat()
     # Upsert per tanggal + pasar + komoditas agar scraping ulang tidak menggandakan data.
     by_key={(r.get('tanggal'),r.get('pasar'),r.get('komoditas')):r for r in records}
     for row in rows:
@@ -189,14 +203,18 @@ async def main():
         'generated_at':now,'jumlah_catatan':len(records),'records':records,
         'catatan':'Hanya catatan harga yang benar-benar tampil di SP2KP yang disimpan; tanggal kosong tidak diisi.'
     },ensure_ascii=False,indent=2),encoding='utf-8')
-    # latest snapshot: tanggal paling baru yang memiliki record.
-    latest_date=max(r['tanggal'] for r in rows)
+    # latest snapshot selalu memakai tanggal paling baru di seluruh history,
+    # bukan tanggal paling baru yang kebetulan diambil pada proses backfill.
+    latest_date=max(r['tanggal'] for r in records)
     latest=[r for r in records if r['tanggal']==latest_date]
-    previous_date=max((r['tanggal'] for r in records if r['tanggal']<latest_date),default=None)
-    prev={(r.get('pasar'),r['komoditas']):r['harga'] for r in records if r['tanggal']==previous_date}
     data=[]
     for r in latest:
-        pval=prev.get((r.get('pasar'),r['komoditas']))
+        previous=[x for x in records
+                  if x['tanggal']<latest_date
+                  and x.get('pasar')==r.get('pasar')
+                  and x['komoditas']==r['komoditas']]
+        previous.sort(key=lambda x:x['tanggal'])
+        pval=previous[-1]['harga'] if previous else None
         data.append({**r,'harga_sebelumnya':pval,
                      'perubahan':round(r['harga']-pval,2) if pval is not None else None})
     LATEST.write_text(json.dumps({
