@@ -32,6 +32,9 @@ def load_json(path, default):
     except (OSError,ValueError): return default
 
 async def choose_autocomplete(page, selector, value, field_index):
+    # Tutup overlay autocomplete sebelumnya agar tidak menutupi field berikutnya.
+    await page.keyboard.press('Escape')
+    await page.wait_for_timeout(350)
     # Pertahankan selector lama bila masih ada; fallback ke input teks yang terlihat.
     field = page.locator(selector)
     if await field.count() == 0 or not await field.first.is_visible():
@@ -44,7 +47,8 @@ async def choose_autocomplete(page, selector, value, field_index):
     else:
         field = field.first
 
-    await field.click()
+    await field.scroll_into_view_if_needed()
+    await field.click(timeout=10000)
     await field.fill(value)
     await page.wait_for_timeout(900)
 
@@ -56,6 +60,8 @@ async def choose_autocomplete(page, selector, value, field_index):
         await page.wait_for_timeout(700)
         selected = ' '.join((await field.input_value()).split())
         if selected.casefold() == value.casefold():
+            await page.keyboard.press('Escape')
+            await page.wait_for_timeout(500)
             print(f'Wilayah dipilih melalui keyboard: {selected}')
             return
     except Exception as exc:
@@ -75,6 +81,8 @@ async def choose_autocomplete(page, selector, value, field_index):
             await page.wait_for_timeout(700)
             selected = ' '.join((await field.input_value()).split())
             if selected.casefold() == value.casefold():
+                await page.keyboard.press('Escape')
+                await page.wait_for_timeout(500)
                 print(f'Wilayah dipilih melalui opsi dropdown: {selected}')
                 return
             raise RuntimeError(
