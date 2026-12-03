@@ -22,3 +22,6 @@ body{background:#f3f6fa;color:var(--ink);font-family:Inter,system-ui,-apple-syst
 .insight-card{background:#fff;border:1px solid #e6ebf1;border-radius:16px;padding:18px;box-shadow:0 4px 18px #10182808}.insight-title{font-size:.8rem;color:#667085;margin-top:10px}.insight-value{font-size:1.2rem;font-weight:750;margin-top:5px;overflow-wrap:anywhere}.insight-note{font-size:.72rem;color:#98a2b3;margin-top:4px}
 .history-table-wrap{max-height:390px;overflow:auto}.history-table-wrap thead{position:sticky;top:0;background:#f8fafc;z-index:1}.history-table-wrap td,.history-table-wrap th{font-size:.82rem}
 #tableCount{font-size:.75rem;color:#667085}
+
+.forecast-panel{border:1px solid #e4eaf1;border-radius:14px;background:#fbfcfe;padding:16px}
+.forecast-select{width:auto;min-width:145px}.forecast-warning{background:#fff8e8;border:1px solid #f4e2b6;border-radius:10px;padding:12px;color:#795b19;font-size:.78rem;line-height:1.5}
