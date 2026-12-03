@@ -173,7 +173,7 @@ async def scrape_range(start:date,end:date,existing_dates=None):
 async def main():
     today=datetime.now(WIB).date()
     # Backfill manual dimulai 1 Jan 2026; push terjadwal/perubahan kode hanya cek hari ini.
-    default_start = '2026-01-01' if os.getenv('GITHUB_EVENT_NAME') == 'workflow_dispatch' else today.isoformat()
+    default_start = '2026-01-01' if os.getenv('GITHUB_EVENT_NAME') in ('push', 'workflow_dispatch') else today.isoformat()
     start=date.fromisoformat(os.getenv('START_DATE') or default_start)
     end=date.fromisoformat(os.getenv('END_DATE') or today.isoformat())
     if end>today: end=today
@@ -187,6 +187,9 @@ async def main():
                       if (start+timedelta(days=offset)).isoformat() not in existing_dates)
     print(f'Rentang {start} s.d. {end}: {len(existing_dates)} tanggal sudah tersimpan; '
           f'{missing_dates} tanggal perlu diperiksa.')
+    if missing_dates == 0:
+        print('Semua tanggal dalam rentang sudah tersimpan. Tidak ada scraping ulang.')
+        return
     rows=await scrape_range(start,end,existing_dates)
     if not rows:
         print('Tidak ada tanggal baru berisi harga SP2KP. JSON lama dipertahankan tanpa perubahan.')
