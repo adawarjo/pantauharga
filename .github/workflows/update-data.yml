@@ -31,6 +31,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -49,5 +51,29 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/latest.json data/history.json
-          git diff --cached --quiet || git commit -m "data: update SP2KP daily prices"
-          git push
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan data untuk dikirim."
+            exit 0
+          fi
+          git commit -m "data: update SP2KP daily prices"
+
+          # Rebase commit data ke HEAD remote terbaru agar tidak kalah oleh
+          # commit dashboard/fitur yang masuk saat scraper sedang berjalan.
+          # Ulangi fetch-rebase-push jika ada push lain pada saat yang sama.
+          for attempt in 1 2 3; do
+            echo "Sinkronisasi dengan origin/main (percobaan $attempt/3)"
+            git fetch origin main
+            if ! git rebase origin/main; then
+              echo "::error::Rebase gagal. Periksa konflik pada data/latest.json atau data/history.json; tidak menggunakan force push."
+              git rebase --abort || true
+              exit 1
+            fi
+            if git push origin HEAD:main; then
+              echo "Data SP2KP berhasil dikirim ke main."
+              exit 0
+            fi
+            echo "Push ditolak karena branch berubah lagi; mencoba ulang..."
+            sleep 2
+          done
+          echo "::error::Push tetap gagal setelah 3 percobaan. Jalankan ulang workflow setelah memeriksa commit terbaru."
+          exit 1
