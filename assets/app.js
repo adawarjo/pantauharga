@@ -1,5 +1,5 @@
 const DATA_URL='data/latest.json';
-let allRows=[],history={},historyRecords=[],chart=null,currentHistory=[],currentForecast=[];
+let allRows=[],history={},historyRecords=[],chart=null,currentHistory=[],currentForecast=[],marketFactors=[];
 const rupiah=n=>n==null?'—':new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n));
 const numberFmt=n=>new Intl.NumberFormat('id-ID').format(n);
 const dateFmt=s=>s?new Date(s+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}):'—';
@@ -55,25 +55,47 @@ function renderHistoryTable(name,items){
  }).join(''):'<tr><td colspan="4" class="text-center text-secondary py-3">Tidak ada riwayat pada periode ini.</td></tr>';
  document.querySelector('#historyCount').textContent='Menampilkan '+numberFmt(items.length)+' catatan laporan untuk '+name+'.';
 }
+function median(values){
+ const a=values.filter(Number.isFinite).sort((x,y)=>x-y);
+ if(!a.length)return null;
+ const m=Math.floor(a.length/2);
+ return a.length%2?a[m]:(a[m-1]+a[m])/2;
+}
+function seasonalPrice(name,targetDate){
+ const prior=new Date(targetDate);prior.setFullYear(prior.getFullYear()-1);
+ const values=(history[name]||[]).filter(x=>{
+  const d=new Date(x.tanggal+'T00:00:00');
+  return Math.abs(d-prior)<=14*86400000&&Number.isFinite(Number(x.harga));
+ }).map(x=>Number(x.harga));
+ return median(values);
+}
+function relevantFactors(name){
+ const today=new Date().toISOString().slice(0,10),key=String(name||'').toLowerCase();
+ return marketFactors.filter(f=>(!f.valid_until||f.valid_until>=today)&&
+  (f.commodities||[]).some(c=>key.includes(String(c).toLowerCase())||String(c).toLowerCase().includes(key)));
+}
 function buildForecast(name,horizon){
- const raw=(history[name]||[]).filter(x=>Number.isFinite(Number(x.harga))).slice(-14);
+ const raw=(history[name]||[]).filter(x=>Number.isFinite(Number(x.harga))).slice(-30);
  if(raw.length<5)return null;
  const base=new Date(raw[0].tanggal+'T00:00:00').getTime(),xs=raw.map(x=>(new Date(x.tanggal+'T00:00:00').getTime()-base)/86400000),ys=raw.map(x=>Number(x.harga));
  const n=xs.length,mx=xs.reduce((a,b)=>a+b,0)/n,my=ys.reduce((a,b)=>a+b,0)/n;
- const denom=xs.reduce((a,x)=>a+(x-mx)**2,0);
- if(!denom)return null;
+ const denom=xs.reduce((a,x)=>a+(x-mx)**2,0);if(!denom)return null;
  const slope=xs.reduce((a,x,i)=>a+(x-mx)*(ys[i]-my),0)/denom,intercept=my-slope*mx;
- const residual=ys.reduce((a,y,i)=>a+(y-(intercept+slope*xs[i]))**2,0);
- const rmse=Math.sqrt(residual/Math.max(1,n-2));
+ const residual=ys.reduce((a,y,i)=>a+(y-(intercept+slope*xs[i]))**2,0),rmse=Math.sqrt(residual/Math.max(1,n-2));
  const last=raw[raw.length-1],lastX=xs[xs.length-1],lastDate=new Date(last.tanggal+'T00:00:00');
- const points=[];
+ const baseSeason=seasonalPrice(name,lastDate),factors=relevantFactors(name),points=[];
  for(let day=1;day<=horizon;day++){
   const dt=new Date(lastDate);dt.setDate(dt.getDate()+day);
-  const price=Math.max(0,intercept+slope*(lastX+day));
+  let price=Math.max(0,intercept+slope*(lastX+day));
+  const futureSeason=seasonalPrice(name,dt),seasonalUsed=baseSeason>0&&futureSeason>0;
+  if(seasonalUsed)price*=futureSeason/baseSeason;
+  const riskMultiplier=Math.min(2,1+(factors.length*0.2));
+  const uncertainty=Math.max(rmse*riskMultiplier,price*0.01);
   const iso=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
-  points.push({tanggal:iso,harga:price,batas_bawah:Math.max(0,price-rmse),batas_atas:price+rmse});
+  points.push({tanggal:iso,harga:price,batas_bawah:Math.max(0,price-uncertainty),batas_atas:price+uncertainty,seasonality_used:seasonalUsed});
  }
- return {points,lastPrice:ys[ys.length-1],endPrice:points.at(-1).harga,slope,rmse,sample:n,lastDate:last.tanggal};
+ const priorYear=baseSeason,yoy=priorYear>0?(ys[ys.length-1]/priorYear-1)*100:null;
+ return {points,lastPrice:ys[ys.length-1],endPrice:points.at(-1).harga,slope,rmse,sample:n,lastDate:last.tanggal,seasonalAvailable:baseSeason>0,priorYearPrice:priorYear,yoy,factors};
 }
 function renderForecast(name){
  const horizon=Number(document.querySelector('#forecastHorizon').value||7),model=buildForecast(name,horizon);
@@ -87,7 +109,10 @@ function renderForecast(name){
  document.querySelector('#forecastEnd').textContent=rupiah(model.endPrice);
  const pct=(model.endPrice-model.lastPrice)/model.lastPrice*100;
  document.querySelector('#forecastTrend').textContent=(model.slope>0?'Cenderung naik':model.slope<0?'Cenderung turun':'Relatif stabil')+' ('+(pct>0?'+':'')+pct.toLocaleString('id-ID',{maximumFractionDigits:2})+'%)';
- document.querySelector('#forecastMethod').textContent='Regresi linear · '+model.sample+' catatan terakhir · data terakhir '+dateFmt(model.lastDate)+' · galat model ±'+rupiah(model.rmse);
+ document.querySelector('#forecastMethod').textContent='Tren 30 catatan · '+model.sample+' data · '+(model.seasonalAvailable?'pola musiman tahun sebelumnya diterapkan':'pola musiman belum tersedia (perlu arsip tahun sebelumnya)')+' · '+model.factors.length+' isu pasar aktif.';
+ const yoyText=model.yoy==null?'Data pembanding tanggal sekitar tahun lalu belum tersedia.':'Harga saat ini '+(model.yoy>0?'lebih tinggi ':model.yoy<0?'lebih rendah ':'sama dengan ')+Math.abs(model.yoy).toLocaleString('id-ID',{maximumFractionDigits:2})+'% dibanding pola tahun lalu ('+rupiah(model.priorYearPrice)+').';
+ const factorHtml=model.factors.length?model.factors.map(f=>'<article class="market-factor"><div class="d-flex justify-content-between gap-2"><strong>'+esc(f.title)+'</strong><span class="badge text-bg-'+(f.direction==='up'?'danger':f.direction==='down'?'success':'warning')+'">'+esc(f.direction_label||'Perlu dicermati')+'</span></div><p class="small mb-1">'+esc(f.summary)+'</p><div class="small text-secondary">Berlaku sampai '+esc(f.valid_until||'belum ditentukan')+' · '+esc(f.region||'Indonesia')+'</div><div class="small">'+(f.sources||[]).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.name)+'</a>').join(' · ')+'</div></article>').join(''):'<div class="small text-secondary">Belum ada isu aktif yang cocok dengan komoditas ini.</div>';
+ document.querySelector('#forecastContext').innerHTML='<div class="mini-stat mb-3"><span>Perbandingan tahunan</span><strong>'+esc(yoyText)+'</strong></div><h4 class="h6">Isu pasar yang relevan</h4>'+factorHtml;
  document.querySelector('#forecastRows').innerHTML=model.points.map(p=>'<tr><td>'+dateFmt(p.tanggal)+'</td><td class="text-end price">'+rupiah(p.harga)+'</td><td class="text-end">'+rupiah(p.batas_bawah)+' – '+rupiah(p.batas_atas)+'</td></tr>').join('');
 }
 function forecastCsv(){
@@ -163,9 +188,10 @@ async function renderWorkflowStatus(){
 
 async function init(){
  try{
-  const [res,hres]=await Promise.all([fetch(DATA_URL+'?v='+Date.now()),fetch('data/history.json?v='+Date.now())]);
+  const [res,hres,fres]=await Promise.all([fetch(DATA_URL+'?v='+Date.now()),fetch('data/history.json?v='+Date.now()),fetch('data/market_factors.json?v='+Date.now()).catch(()=>null)]);
   if(!res.ok)throw Error('File data terbaru belum tersedia.');
-  const d=await res.json(),hd=hres.ok?await hres.json():{};
+  const d=await res.json(),hd=hres.ok?await hres.json():{},mf=fres&&fres.ok?await fres.json():{};
+  marketFactors=mf.factors||[];
   allRows=d.data||[];historyRecords=hd.records||[];history={};
   renderSyncStatus(d);renderWorkflowStatus();
   historyRecords.forEach(r=>{(history[r.komoditas]??=[]).push({tanggal:r.tanggal,harga:r.harga,satuan:r.satuan||''})});
