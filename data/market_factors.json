@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-04",
+  "note": "Isu nasional resmi sebagai konteks risiko. Faktor tidak menggeser harga pusat secara spekulatif; faktor memperlebar kisaran ketidakpastian. Perbarui sumber dan masa berlaku secara berkala.",
+  "factors": [
+    {
+      "id": "kemarau-produksi-cabai-beras",
+      "title": "Risiko cuaca kering dan pasokan cabai/beras",
+      "published": "2026-11-01",
+      "valid_until": "2026-12-31",
+      "region": "Nasional",
+      "direction": "up",
+      "direction_label": "Tekanan naik",
+      "commodities": [
+        "Cabai Merah",
+        "Cabai Rawit",
+        "Beras"
+      ],
+      "summary": "Laporan pemerintah menyebut penurunan produksi panen dan pasokan cabai terkait musim kemarau lebih panjang/El Niño. Relevansi lokal perlu diverifikasi dengan data pasokan Jawa Tengah.",
+      "sources": [
+        {
+          "name": "Kemenko Perekonomian – RED November 2026",
+          "url": "https://ekon.go.id/files/ekonomi_terkini/1795395428_EMF%20-%20Draft%20RED%20November%202026_%20Website%20Ekon%20%281%29.pdf"
+        }
+      ]
+    },
+    {
+      "id": "nataru-keseimbangan-pasokan",
+      "title": "Penyesuaian pasokan dan permintaan menjelang Nataru",
+      "published": "2026-12-01",
+      "valid_until": "2027-01-10",
+      "region": "Nasional",
+      "direction": "mixed",
+      "direction_label": "Dampak campuran",
+      "commodities": [
+        "Daging Ayam Ras",
+        "Telur Ayam Ras",
+        "Bawang Merah",
+        "Cabai Rawit Merah",
+        "Beras Medium"
+      ],
+      "summary": "Kemendag melaporkan penurunan harga ayam, telur, dan bawang merah; cabai rawit juga turun, sementara beras medium naik tipis. Dampaknya berbeda antar komoditas.",
+      "sources": [
+        {
+          "name": "Kemendag – Daerah surplus produksi persempit kesenjangan harga bapok",
+          "url": "https://www.kemendag.go.id/index.php/berita/siaran-pers/daerah-surplus-produksi-persempit-kesenjangan-harga-bapok"
+        }
+      ]
+    },
+    {
+      "id": "distribusi-antardaerah",
+      "title": "Penguatan distribusi antardaerah",
+      "published": "2026-12-01",
+      "valid_until": "2027-01-10",
+      "region": "Nasional",
+      "direction": "mixed",
+      "direction_label": "Risiko distribusi",
+      "commodities": [
+        "Beras",
+        "Bawang Merah",
+        "Bawang Putih",
+        "Cabai",
+        "Daging Ayam Ras",
+        "Telur Ayam Ras"
+      ],
+      "summary": "Kemendag mendorong penghubungan daerah surplus dan daerah yang kekurangan pasokan. Kelancaran pengiriman dapat meredam disparitas, sedangkan hambatan distribusi dapat menambah tekanan harga.",
+      "sources": [
+        {
+          "name": "Kemendag – Daerah surplus produksi persempit kesenjangan harga bapok",
+          "url": "https://www.kemendag.go.id/index.php/berita/siaran-pers/daerah-surplus-produksi-persempit-kesenjangan-harga-bapok"
+        }
+      ]
+    }
+  ]
+}
