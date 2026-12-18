@@ -4,11 +4,11 @@
   "wilayah": "Kabupaten Pekalongan",
   "sumber_utama": "https://sp2kp.kemendag.go.id",
   "periode_diminta": {
-    "mulai": "2026-12-17",
-    "sampai": "2026-12-17"
+    "mulai": "2026-12-18",
+    "sampai": "2026-12-18"
   },
-  "generated_at": "2026-12-17T14:35:34.775342+07:00",
-  "jumlah_catatan": 3849,
+  "generated_at": "2026-12-18T13:58:16.850384+07:00",
+  "jumlah_catatan": 3865,
   "completed_dates": [
     "2026-01-02",
     "2026-01-05",
@@ -243,7 +243,8 @@
     "2026-12-13",
     "2026-12-14",
     "2026-12-16",
-    "2026-12-17"
+    "2026-12-17",
+    "2026-12-18"
   ],
   "records": [
     {
@@ -46433,6 +46434,198 @@
       "satuan": "kg",
       "sumber": "SP2KP Kemendag",
       "diambil_pada": "2026-12-17T14:35:34.775342+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Bawang Merah",
+      "harga": 36754.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Bawang Putih Honan",
+      "harga": 33960.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Beras Medium",
+      "harga": 14054.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Beras Premium",
+      "harga": 15727.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Cabai Merah Besar",
+      "harga": 71588.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Cabai Merah Keriting",
+      "harga": 79668.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Cabai Rawit Merah",
+      "harga": 81244.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Daging Ayam Ras",
+      "harga": 39648.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Daging Sapi Paha Belakang",
+      "harga": 144970.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Gula Pasir Curah",
+      "harga": 18847.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Kedelai Impor",
+      "harga": 14062.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Minyak Goreng Sawit Curah",
+      "harga": 19327.0,
+      "satuan": "lt",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Minyak Goreng Sawit Kemasan Premium",
+      "harga": 22695.0,
+      "satuan": "lt",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Minyakita",
+      "harga": 15834.0,
+      "satuan": "lt",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Telur Ayam Ras",
+      "harga": 28515.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
+    },
+    {
+      "tanggal": "2026-12-18",
+      "wilayah": "Kabupaten Pekalongan",
+      "provinsi": "Jawa Tengah",
+      "kabupaten": "Kabupaten Pekalongan",
+      "pasar": null,
+      "komoditas": "Tepung Terigu",
+      "harga": 12730.0,
+      "satuan": "kg",
+      "sumber": "SP2KP Kemendag",
+      "diambil_pada": "2026-12-18T13:58:16.850384+07:00"
     }
   ],
   "catatan": "completed_dates berisi tanggal yang tabel SP2KP-nya berhasil diperiksa sampai selesai, termasuk hari tanpa laporan. Hanya harga yang benar-benar tampil yang disimpan."
