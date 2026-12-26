@@ -4,10 +4,10 @@
   "wilayah": "Kabupaten Pekalongan",
   "sumber_utama": "https://sp2kp.kemendag.go.id",
   "periode_diminta": {
-    "mulai": "2026-12-25",
-    "sampai": "2026-12-25"
+    "mulai": "2026-12-26",
+    "sampai": "2026-12-26"
   },
-  "generated_at": "2026-12-25T14:55:57.326028+07:00",
+  "generated_at": "2026-12-26T14:38:20.881486+07:00",
   "jumlah_catatan": 3929,
   "completed_dates": [
     "2026-01-02",
@@ -251,7 +251,8 @@
     "2026-12-22",
     "2026-12-23",
     "2026-12-24",
-    "2026-12-25"
+    "2026-12-25",
+    "2026-12-26"
   ],
   "records": [
     {
